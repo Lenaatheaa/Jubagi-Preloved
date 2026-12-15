@@ -11,11 +11,17 @@ export const authOptions: NextAuthOptions = {
   },
   pages: {
     signIn: '/',
+    error: '/',
   },
   providers: [
     GoogleProvider({
       clientId: process.env.GOOGLE_CLIENT_ID || '',
       clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+      authorization: {
+        params: {
+          prompt: 'select_account',
+        },
+      },
     }),
     CredentialsProvider({
       name: 'Credentials',
@@ -28,8 +34,9 @@ export const authOptions: NextAuthOptions = {
           throw new Error('Email dan password wajib diisi');
         }
 
+        const normalizedEmail = credentials.email.toLowerCase().trim();
         const user = await db.user.findUnique({
-          where: { email: credentials.email },
+          where: { email: normalizedEmail },
           include: { profile: true },
         });
 
@@ -49,39 +56,59 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async signIn({ user, account, profile }) {
+    async signIn({ user, account }) {
       if (account?.provider === 'google') {
-        const email = user.email;
-        if (!email) return false;
+        const rawEmail = user.email;
+        if (!rawEmail) return false;
+        const email = rawEmail.toLowerCase().trim();
 
-        let existingUser = await db.user.findUnique({
-          where: { email },
-        });
-
-        if (!existingUser) {
-          const hashedPassword = await bcrypt.hash(Math.random().toString(36).substring(2, 15), 10);
-          existingUser = await db.user.create({
-            data: {
-              email,
-              password: hashedPassword,
-              profile: {
-                create: {
-                  name: user.name || email.split('@')[0],
-                  avatar: user.image || null,
-                }
-              }
-            }
+        try {
+          let existingUser = await db.user.findUnique({
+            where: { email },
+            include: { profile: true },
           });
-        }
-        user.id = existingUser.id.toString();
-        (user as any).role = email?.toLowerCase().trim() === 'jubagipreloved@gmail.com' ? 'admin' : 'user';
 
-        // Send login notification to Gmail (non-blocking)
-        sendEmail(
-          email,
-          'Notifikasi Login JUBAGI',
-          `Halo ${user.name}, anda berhasil login ke JUBAGI E-commerce melalui akun Google Anda pada ${new Date().toLocaleString('id-ID')}. Jika ini bukan Anda, segera amankan akun Anda.`
-        ).catch(err => console.error('Error sending login notification email:', err));
+          const safeName = (user.name || email.split('@')[0]).slice(0, 100);
+
+          if (!existingUser) {
+            const hashedPassword = await bcrypt.hash(Math.random().toString(36).substring(2, 15), 10);
+            existingUser = await db.user.create({
+              data: {
+                email,
+                password: hashedPassword,
+                profile: {
+                  create: {
+                    name: safeName,
+                    avatar: user.image || null,
+                  },
+                },
+              },
+              include: { profile: true },
+            });
+          } else if (!existingUser.profile) {
+            await db.profile.create({
+              data: {
+                userId: existingUser.id,
+                name: safeName,
+                avatar: user.image || null,
+              },
+            });
+          }
+
+          user.id = existingUser.id.toString();
+          user.email = email;
+          (user as any).role = email === 'jubagipreloved@gmail.com' ? 'admin' : 'user';
+
+          // Send login notification to Gmail (non-blocking)
+          sendEmail(
+            email,
+            'Notifikasi Login JUBAGI',
+            `Halo ${safeName}, anda berhasil login ke JUBAGI E-commerce melalui akun Google Anda pada ${new Date().toLocaleString('id-ID')}. Jika ini bukan Anda, segera amankan akun Anda.`
+          ).catch(err => console.error('Error sending login notification email:', err));
+        } catch (err) {
+          console.error('[NextAuth Google SignIn Error]:', err);
+          return false;
+        }
       }
       return true;
     },

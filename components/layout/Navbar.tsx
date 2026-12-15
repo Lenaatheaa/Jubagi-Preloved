@@ -22,7 +22,23 @@ export function Navbar() {
     isOpen: false,
     mode: 'login'
   });
+  const [authErrorMsg, setAuthErrorMsg] = useState('');
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+
+  const authErrorParam = searchParams.get('error');
+  useEffect(() => {
+    if (!authErrorParam || status === 'authenticated') return;
+    const errorMap: Record<string, string> = {
+      OAuthSignin: 'Gagal memulai login Google. Pastikan konfigurasi Google OAuth & NEXTAUTH_URL sesuai.',
+      OAuthCallback: 'Callback Google OAuth gagal. Cek Authorized Redirect URI di Google Cloud Console & koneksi database.',
+      AccessDenied: 'Akses login Google ditolak atau akun Google belum diizinkan.',
+      OAuthAccountNotLinked: 'Email sudah terdaftar dengan metode lain.',
+      Configuration: 'Konfigurasi Google Client ID / Secret atau NEXTAUTH_SECRET belum lengkap.',
+      Default: 'Gagal masuk dengan akun Google. Silakan coba lagi.',
+    };
+    setAuthErrorMsg(errorMap[authErrorParam] || errorMap.Default);
+    setAuthModalConfig({ isOpen: true, mode: 'login' });
+  }, [authErrorParam, status]);
 
   const [searchQuery, setSearchQuery] = useState(searchParams.get('q') || '');
   const [searchLocation, setSearchLocation] = useState(searchParams.get('location') || 'Seluruh Indonesia');
@@ -364,7 +380,12 @@ export function Navbar() {
       <AuthModal 
         isOpen={authModalConfig.isOpen} 
         mode={authModalConfig.mode}
-        onClose={() => setAuthModalConfig({ ...authModalConfig, isOpen: false })} 
+        initialError={authErrorMsg}
+        onClose={() => {
+          setAuthModalConfig({ ...authModalConfig, isOpen: false });
+          setAuthErrorMsg('');
+          if (authErrorParam) router.replace('/');
+        }} 
       />
     </>
   );
