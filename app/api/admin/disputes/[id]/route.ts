@@ -36,11 +36,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     }
 
     const updatedDispute = await prisma.$transaction(async (tx) => {
-      // 1. Update dispute status
-      const updated = await tx.dispute.update({
-        where: { id: dispute.id },
+      // 1. Update dispute status secara atomik untuk mencegah double-resolution
+      const claimed = await tx.dispute.updateMany({
+        where: { id: dispute.id, status: { in: ['open', 'reviewing'] } },
         data: { status }
       });
+
+      if (claimed.count === 0) {
+        throw new Error('Dispute ini sudah diselesaikan sebelumnya');
+      }
+
+      const updated = await tx.dispute.findUnique({ where: { id: dispute.id } });
 
       // 2. Handle funds based on resolution
       if (status === 'resolved_release') {

@@ -6,6 +6,8 @@ import midtransClient from 'midtrans-client';
 import { catchAsync } from '@/lib/api/apiHandler';
 import { transactionLimiter } from '@/lib/api/rateLimit';
 import { createTransactionSchema } from '@/lib/schemas/transaction.schema';
+import { getMidtransConfig, resolveRequestOrigin } from '@/lib/midtrans';
+import { calculateShippingRates } from '@/lib/shipping';
 
 //  GET: Ambil riwayat transaksi user yang sedang login 
 export const GET = catchAsync(async (request: Request) => {
@@ -145,13 +147,59 @@ export const POST = catchAsync(async (request: Request) => {
     where: { id: parseInt(productId) },
   });
 
-  if (!product) {
+  if (!product || product.deletedAt) {
     return NextResponse.json({ message: 'Produk tidak ditemukan' }, { status: 404 });
   }
 
+  if (product.userId === user.id) {
+    return NextResponse.json({ message: 'Kamu tidak bisa membeli atau mengambil barang milikmu sendiri' }, { status: 400 });
+  }
+
   const isHibah = product.type === 'hibah';
-  const finalPrice = isHibah ? 0 : (offerPrice ? Number(offerPrice) : Number(product.price ?? 0));
-  const adminFee = isHibah ? 0 : calculateAdminFee(finalPrice);
+
+  if (isHibah) {
+    if (product.status !== 'available' && product.status !== 'given') {
+      return NextResponse.json({ message: 'Produk hibah ini sudah tidak tersedia' }, { status: 400 });
+    }
+    if (product.status === 'given') {
+      const approvedHibah = await prisma.hibahRequest.findFirst({
+        where: { productId: product.id, requesterId: user.id, status: 'approved' },
+      });
+      if (!approvedHibah) {
+        return NextResponse.json({ message: 'Produk hibah ini sudah diberikan ke peminat lain' }, { status: 400 });
+      }
+    }
+  } else if (product.status !== 'available') {
+    return NextResponse.json({ message: 'Produk ini sudah terjual atau tidak tersedia' }, { status: 400 });
+  }
+
+  // Validasi harga penawaran jika menggunakan offerPrice
+  let productPrice = isHibah ? 0 : Number(product.price ?? 0);
+  if (!isHibah && offerPrice !== undefined) {
+    const acceptedOffer = await prisma.priceOffer.findFirst({
+      where: {
+        productId: product.id,
+        buyerId: user.id,
+        offerPrice: BigInt(offerPrice),
+        status: 'accepted',
+      },
+    });
+    if (!acceptedOffer) {
+      return NextResponse.json(
+        { message: 'Harga tawaran belum disetujui penjual atau tidak valid' },
+        { status: 400 }
+      );
+    }
+    productPrice = Number(acceptedOffer.offerPrice);
+  }
+
+  // Hitung ongkos kirim di server agar konsisten dengan checkout UI
+  const rates = calculateShippingRates(user.profile.address, 1500);
+  const selectedRate = rates.find(r => r.id === shippingMethod) || rates[0];
+  const shippingPrice = isHibah || shippingMethod === 'pickup' ? 0 : selectedRate.price;
+
+  const finalPrice = isHibah ? 0 : productPrice + shippingPrice;
+  const adminFee = isHibah ? 0 : calculateAdminFee(productPrice);
   const sellerNet = isHibah ? 0 : Math.max(finalPrice - adminFee, 0);
 
   // 3. Buat transaksi di database
@@ -202,9 +250,7 @@ export const POST = catchAsync(async (request: Request) => {
   }
 
   // 5. Init Midtrans untuk produk berbayar
-  const serverKey = (process.env.MIDTRANS_SERVER_KEY || '').trim();
-  const clientKey = (process.env.NEXT_PUBLIC_MIDTRANS_CLIENT_KEY || '').trim();
-  const isProduction = process.env.MIDTRANS_IS_PRODUCTION === 'true' || (!serverKey.startsWith('SB-') && process.env.NODE_ENV === 'production');
+  const { serverKey, clientKey, isProduction } = getMidtransConfig();
   console.log(`[Transactions] Initializing Midtrans (isProduction: ${isProduction})...`);
   
   const snap = new midtransClient.Snap({
@@ -216,21 +262,31 @@ export const POST = catchAsync(async (request: Request) => {
   const orderId = `JUBAGI-${transaction.id}-${Date.now()}`;
   console.log('[Transactions] Creating Snap parameter for order:', orderId);
 
+  const itemDetails: Array<{ id: string; price: number; quantity: number; name: string }> = [
+    {
+      id: product.id.toString(),
+      price: productPrice,
+      quantity: 1,
+      name: product.title?.substring(0, 50) || 'Barang JUBAGI',
+    },
+  ];
+  if (shippingPrice > 0) {
+    itemDetails.push({
+      id: `SHIP-${selectedRate.id}`,
+      price: shippingPrice,
+      quantity: 1,
+      name: `Ongkir (${selectedRate.name})`.substring(0, 50),
+    });
+  }
+
   // 6. Create Snap parameters
-  const baseUrl = process.env.NEXTAUTH_URL || 'http://localhost:3000';
+  const baseUrl = resolveRequestOrigin(request);
   const parameter = {
     transaction_details: {
       order_id: orderId,
       gross_amount: finalPrice,
     },
-    item_details: [
-      {
-        id: product.id.toString(),
-        price: finalPrice,
-        quantity: 1,
-        name: product.title?.substring(0, 50) || 'Barang JUBAGI',
-      },
-    ],
+    item_details: itemDetails,
     customer_details: {
       first_name: user.profile.name || user.email.split('@')[0],
       email: user.email,

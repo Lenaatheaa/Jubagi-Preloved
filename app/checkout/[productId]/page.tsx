@@ -89,6 +89,59 @@ function CheckoutContent({ params }: { params: Promise<{ productId: string }> })
 
   const [shippingOptions, setShippingOptions] = useState<any[]>([]);
   const [loadingShipping, setLoadingShipping] = useState(false);
+  const [pendingPayment, setPendingPayment] = useState<{
+    transactionId: number;
+    orderId: string;
+    snapToken: string;
+    redirectUrl: string;
+  } | null>(null);
+  const [checkingStatus, setCheckingStatus] = useState(false);
+
+  // Load Midtrans Snap.js sesuai environment (sandbox / production)
+  useEffect(() => {
+    const snapJsUrl = data?.midtrans?.snapJsUrl;
+    const clientKey = data?.midtrans?.clientKey;
+    if (!snapJsUrl) return;
+
+    const existing = document.querySelector(`script[src="${snapJsUrl}"]`);
+    if (existing) return;
+
+    const script = document.createElement('script');
+    script.src = snapJsUrl;
+    if (clientKey) script.setAttribute('data-client-key', clientKey);
+    script.async = true;
+    document.head.appendChild(script);
+  }, [data?.midtrans?.snapJsUrl, data?.midtrans?.clientKey]);
+
+  // Auto-polling status pembayaran saat transaksi menunggu penyelesaian (QRIS / VA)
+  useEffect(() => {
+    if (!pendingPayment) return;
+
+    let cancelled = false;
+    const pollStatus = async () => {
+      try {
+        const res = await fetch(`/api/transactions/${pendingPayment.transactionId}/sync`, {
+          method: 'POST',
+        });
+        if (!res.ok) return;
+        const syncData = await res.json();
+        if (!cancelled && syncData.status === 'success') {
+          router.push(`/checkout/${productId}/success?id=${pendingPayment.transactionId}`);
+        } else if (!cancelled && syncData.status === 'failed') {
+          setPayError('Pembayaran gagal atau kedaluwarsa. Silakan coba bayar ulang.');
+          setPendingPayment(null);
+        }
+      } catch {
+        // Abaikan error sementara saat polling
+      }
+    };
+
+    const interval = setInterval(pollStatus, 3000);
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [pendingPayment, productId, router]);
 
   useEffect(() => {
     fetch(`/api/checkout/${productId}`)
@@ -159,6 +212,63 @@ function CheckoutContent({ params }: { params: Promise<{ productId: string }> })
   const shippingPrice = (isHibah || shipping === 'pickup') ? 0 : selectedShipping.price;
   const total = productPrice + shippingPrice;
 
+  const selectedPaymentMethod = PAYMENT_METHODS.find(pm => pm.id === paymentMethod) || PAYMENT_METHODS[0];
+
+  const verifyAndRedirectIfPaid = async (transactionId: number) => {
+    setCheckingStatus(true);
+    try {
+      const res = await fetch(`/api/transactions/${transactionId}/sync`, { method: 'POST' });
+      const syncData = await res.json();
+      if (syncData.status === 'success') {
+        router.push(`/checkout/${productId}/success?id=${transactionId}`);
+        return true;
+      }
+      if (syncData.status === 'failed') {
+        setPayError('Pembayaran gagal atau kedaluwarsa.');
+        setPendingPayment(null);
+        return false;
+      }
+      return false;
+    } catch {
+      return false;
+    } finally {
+      setCheckingStatus(false);
+    }
+  };
+
+  const openSnapPopup = (trx: { transactionId: number; orderId: string; snapToken: string; redirectUrl: string }) => {
+    if (typeof window !== 'undefined' && window.snap && trx.snapToken) {
+      window.snap.pay(trx.snapToken, {
+        onSuccess: async () => {
+          await verifyAndRedirectIfPaid(trx.transactionId);
+          router.push(`/checkout/${productId}/success?id=${trx.transactionId}`);
+        },
+        onPending: () => {
+          setPendingPayment(trx);
+          setPaying(false);
+        },
+        onError: () => {
+          setPayError('Pembayaran gagal diproses oleh Midtrans. Silakan coba lagi.');
+          setPendingPayment(trx);
+          setPaying(false);
+        },
+        onClose: async () => {
+          setPendingPayment(trx);
+          setPaying(false);
+          await verifyAndRedirectIfPaid(trx.transactionId);
+        },
+      });
+      return;
+    }
+
+    if (trx.redirectUrl) {
+      window.location.href = trx.redirectUrl;
+    } else {
+      setPayError('Sistem gagal mendapatkan URL pembayaran dari Midtrans.');
+      setPaying(false);
+    }
+  };
+
   const handlePay = async () => {
     if (!address || !phone) {
       setPayError('Harap lengkapi alamat dan nomor telepon terlebih dahulu.');
@@ -167,7 +277,6 @@ function CheckoutContent({ params }: { params: Promise<{ productId: string }> })
     setPaying(true);
     setPayError('');
     try {
-      console.log('Sending POST to /api/transactions...');
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), 15000); // 15s timeout
       
@@ -184,9 +293,7 @@ function CheckoutContent({ params }: { params: Promise<{ productId: string }> })
       });
       clearTimeout(timeoutId);
       
-      console.log('Response received:', res.status);
       const result = await res.json();
-      console.log('Response body:', result);
 
       if (result.missingProfile) {
         setPayError('Profil belum lengkap. Silakan isi nama, telepon, dan alamat.');
@@ -199,20 +306,20 @@ function CheckoutContent({ params }: { params: Promise<{ productId: string }> })
         return;
       }
 
-      // Produk hibah  langsung redirect ke halaman sukses
+      // Produk hibah -> langsung redirect ke halaman sukses
       if (result.isHibah) {
         router.push(`/checkout/${productId}/success?id=${result.transactionId}&hibah=1`);
         return;
       }
 
-      // Produk berbayar  Redirect ke halaman Midtrans Hosted (Bypass bug snap.js)
-      console.log('Redirecting to Midtrans Hosted Payment Page...');
-      if (result.redirectUrl) {
-        window.location.href = result.redirectUrl;
-      } else {
-        setPayError('Sistem gagal mendapatkan URL pembayaran dari Midtrans.');
-        setPaying(false);
-      }
+      const trxInfo = {
+        transactionId: result.transactionId,
+        orderId: result.orderId,
+        snapToken: result.token,
+        redirectUrl: result.redirectUrl,
+      };
+      setPendingPayment(trxInfo);
+      openSnapPopup(trxInfo);
     } catch (err: any) {
       console.error("Fetch Exception:", err);
       if (err.name === 'AbortError') {
@@ -547,6 +654,41 @@ function CheckoutContent({ params }: { params: Promise<{ productId: string }> })
                     </div>
                   )}
 
+                  {pendingPayment && (
+                    <div className="bg-amber-50 border border-amber-200 rounded-2xl p-4 space-y-3">
+                      <div className="flex items-center gap-2 text-amber-800 font-bold text-xs">
+                        <Loader2 className="w-4 h-4 animate-spin shrink-0" />
+                        <span>Menunggu Konfirmasi Pembayaran (#{String(pendingPayment.transactionId).padStart(6, '0')})</span>
+                      </div>
+                      <p className="text-xs text-amber-700 leading-relaxed">
+                        Halaman ini mengecek status otomatis tiap 3 detik. Jika sudah membayar di simulator/bank, status akan otomatis berubah menjadi berhasil.
+                      </p>
+                      <div className="flex flex-col gap-2">
+                        <button
+                          type="button"
+                          onClick={() => verifyAndRedirectIfPaid(pendingPayment.transactionId)}
+                          disabled={checkingStatus}
+                          className="w-full py-2.5 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition-colors disabled:opacity-60"
+                        >
+                          {checkingStatus ? 'Memeriksa ke Midtrans...' : 'Cek Status Pembayaran Sekarang'}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => openSnapPopup(pendingPayment)}
+                          className="w-full py-2 rounded-xl border border-amber-300 text-amber-800 text-xs font-bold hover:bg-amber-100/60 transition-colors"
+                        >
+                          Buka Ulang Jendela Pembayaran
+                        </button>
+                        <Link
+                          href="/transactions?role=buyer"
+                          className="text-center text-xs font-bold text-primary hover:underline pt-1"
+                        >
+                          Lihat di Pesanan Saya
+                        </Link>
+                      </div>
+                    </div>
+                  )}
+
                   <button
                     onClick={handlePay}
                     disabled={paying || !name || !phone || !address}
@@ -560,7 +702,7 @@ function CheckoutContent({ params }: { params: Promise<{ productId: string }> })
                       ? <><Loader2 className="w-4 h-4 animate-spin" /> Memproses...</>
                       : isHibah
                         ? <><span></span> Selesaikan Pesanan Hibah</>
-                        : <><CreditCard className="w-4 h-4" /> Bayar dengan QRIS</>
+                        : <><CreditCard className="w-4 h-4" /> Bayar dengan {selectedPaymentMethod.name}</>
                     }
                   </button>
 

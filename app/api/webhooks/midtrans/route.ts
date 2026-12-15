@@ -105,7 +105,9 @@ export async function POST(request: Request) {
       note = 'Menunggu pembayaran dari pelanggan';
     }
 
-    // 6. Update database dalam transaction (Inti data pembayaran)
+    // 6. Update database dalam transaction (Inti data pembayaran) - idempotent
+    const wasPending = transaction.status === 'pending';
+
     await prisma.$transaction(async (tx) => {
       // Update Payment jika ada
       if (payment) {
@@ -129,11 +131,13 @@ export async function POST(request: Request) {
         });
       }
 
-      // Update Transaction status
-      await tx.transaction.update({
-        where: { id: transaction.id },
-        data: { status: transactionStatus },
-      });
+      // Jangan timpa status transaksi yang sudah diproses lebih lanjut (processing/shipped/review/completed/disputed)
+      if (wasPending && transactionStatus !== 'pending') {
+        await tx.transaction.update({
+          where: { id: transaction.id },
+          data: { status: transactionStatus },
+        });
+      }
 
       // Jika sukses, ubah status produk menjadi 'sold'
       if (transactionStatus === 'success' && transaction.productId) {
@@ -144,21 +148,23 @@ export async function POST(request: Request) {
       }
     });
 
-    // 7. Catat audit history di luar transaksi utama agar tidak rollback jika tabel belum ada
-    try {
-      await prisma.orderStatusHistory.create({
-        data: {
-          transactionId: transaction.id,
-          status: transactionStatus,
-          note: note,
-        },
-      });
-    } catch (e) {
-      console.warn('[Midtrans Webhook] Gagal mencatat orderStatusHistory (diabaikan):', e);
+    // 7. Catat audit history hanya jika ada perubahan status dari pending
+    if (wasPending && transactionStatus !== 'pending') {
+      try {
+        await prisma.orderStatusHistory.create({
+          data: {
+            transactionId: transaction.id,
+            status: transactionStatus,
+            note: note,
+          },
+        });
+      } catch (e) {
+        console.warn('[Midtrans Webhook] Gagal mencatat orderStatusHistory (diabaikan):', e);
+      }
     }
 
-    // 8. Kirim notifikasi email secara asynchronous
-    if (transactionStatus === 'success') {
+    // 8. Kirim notifikasi email hanya saat pertama kali sukses
+    if (wasPending && transactionStatus === 'success') {
       try {
         const { sendEmail } = require('@/lib/email');
         if (buyer?.email) {

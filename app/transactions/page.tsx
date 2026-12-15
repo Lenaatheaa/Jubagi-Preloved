@@ -49,6 +49,7 @@ function TransactionsContent() {
   const [disputeReason, setDisputeReason] = useState('');
   const [courierInput, setCourierInput] = useState('JNE');
   const [receiptInput, setReceiptInput] = useState('');
+  const isDevMode = process.env.NODE_ENV === 'development';
 
   useEffect(() => {
     if (status === 'unauthenticated') {
@@ -59,19 +60,41 @@ function TransactionsContent() {
     if (status === 'authenticated') {
       const paymentParam = searchParams?.get('payment');
       const trxIdParam = searchParams?.get('trx_id');
+      const txStatusParam = searchParams?.get('transaction_status');
 
       const initData = async () => {
         const trxs = await fetchTransactions();
-        if (paymentParam === 'success') {
-          if (trxIdParam) {
-            toast.info('Memverifikasi status pembayaran dari Midtrans...');
-            await handleSyncStatus(Number(trxIdParam), true);
-          } else if (trxs && trxs.length > 0) {
-            const pendingTrx = trxs.find(t => t.status === 'pending');
-            if (pendingTrx) {
-              toast.info('Memverifikasi status pembayaran dari Midtrans...');
-              await handleSyncStatus(pendingTrx.id, true);
+        if (!trxs || trxs.length === 0) return;
+
+        // Jika balik dari Midtrans (payment=success / pending / transaction_status=settlement), sinkronkan
+        if (trxIdParam && (paymentParam === 'success' || paymentParam === 'pending' || txStatusParam)) {
+          toast.info('Memverifikasi status pembayaran dari Midtrans...');
+          await handleSyncStatus(Number(trxIdParam), false);
+          return;
+        }
+
+        // Auto-sync semua transaksi berbayar yang masih pending saat halaman dibuka
+        const pendingPaid = trxs.filter(
+          t => t.status === 'pending' && t.product?.type !== 'hibah'
+        );
+        if (pendingPaid.length > 0) {
+          let anyUpdated = false;
+          for (const pendingTrx of pendingPaid.slice(0, 5)) {
+            try {
+              const res = await fetch(`/api/transactions/${pendingTrx.id}/sync`, { method: 'POST' });
+              if (res.ok) {
+                const syncData = await res.json();
+                if (syncData.updated && syncData.status === 'success') {
+                  anyUpdated = true;
+                }
+              }
+            } catch {
+              // Abaikan error per-item saat background sync
             }
+          }
+          if (anyUpdated) {
+            toast.success('Pembayaran terkonfirmasi! Status pesanan diperbarui.');
+            await fetchTransactions(true);
           }
         }
       };
@@ -79,6 +102,44 @@ function TransactionsContent() {
       initData();
     }
   }, [status, role]);
+
+  // Auto-polling setiap 6 detik jika masih ada transaksi berbayar berstatus pending
+  useEffect(() => {
+    if (status !== 'authenticated') return;
+    const pendingPaid = transactions.filter(
+      t => t.status === 'pending' && t.product?.type !== 'hibah'
+    );
+    if (pendingPaid.length === 0) return;
+
+    let attempts = 0;
+    const interval = setInterval(async () => {
+      attempts++;
+      if (attempts > 20) {
+        clearInterval(interval);
+        return;
+      }
+      let anyUpdated = false;
+      for (const trx of pendingPaid.slice(0, 3)) {
+        try {
+          const res = await fetch(`/api/transactions/${trx.id}/sync`, { method: 'POST' });
+          if (res.ok) {
+            const syncData = await res.json();
+            if (syncData.updated) {
+              anyUpdated = true;
+            }
+          }
+        } catch {
+          // Abaikan error sementara
+        }
+      }
+      if (anyUpdated) {
+        toast.success('Status pembayaran berhasil diperbarui!');
+        await fetchTransactions(true);
+      }
+    }, 6000);
+
+    return () => clearInterval(interval);
+  }, [status, transactions]);
 
   const handleSyncStatus = async (id: number, silent = false) => {
     try {
@@ -176,18 +237,18 @@ function TransactionsContent() {
     }
   };
 
-  const fetchTransactions = async () => {
+  const fetchTransactions = async (silent = false) => {
     try {
-      setIsLoading(true);
+      if (!silent) setIsLoading(true);
       const res = await fetch(`/api/transactions?role=${role}`);
       if (!res.ok) throw new Error('Gagal mengambil riwayat transaksi');
       const data = await res.json();
       setTransactions(data);
       return data as Transaction[];
     } catch (error: any) {
-      toast.error(error.message || 'Terjadi kesalahan');
+      if (!silent) toast.error(error.message || 'Terjadi kesalahan');
     } finally {
-      setIsLoading(false);
+      if (!silent) setIsLoading(false);
     }
   };
 
@@ -522,15 +583,17 @@ function TransactionsContent() {
                               <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
                               Pembayaran terkonfirmasi. Menunggu penjual memproses pesanan.
                             </span>
-                          <button 
-                            onClick={() => handleUpdateStatus(trx.id, 'processing')}
-                            className="px-6 py-2 rounded-full border-2 border-blue-500 text-blue-500 font-bold text-sm hover:bg-blue-50 transition-colors shadow-sm"
-                          >
-                            Simulasi Penjual Memproses (Dev)
-                          </button>
+                          {isDevMode && (
+                            <button 
+                              onClick={() => handleUpdateStatus(trx.id, 'processing')}
+                              className="px-6 py-2 rounded-full border-2 border-blue-500 text-blue-500 font-bold text-sm hover:bg-blue-50 transition-colors shadow-sm"
+                            >
+                              Simulasi Penjual Memproses (Dev)
+                            </button>
+                          )}
                           </div>
                         )}
-                        {role === 'buyer' && trx.status === 'processing' && (
+                        {role === 'buyer' && trx.status === 'processing' && isDevMode && (
                           <button 
                             onClick={() => handleUpdateStatus(trx.id, 'shipped')}
                             className="px-6 py-2 rounded-full border-2 border-indigo-500 text-indigo-500 font-bold text-sm hover:bg-indigo-50 transition-colors shadow-sm"
@@ -560,9 +623,11 @@ function TransactionsContent() {
                         )}
                         {role === 'buyer' && trx.status === 'pending' && trx.product?.type !== 'hibah' && (
                           <>
-                            <button onClick={() => handleUpdateStatus(trx.id, 'success')} className="px-6 py-2 rounded-full border-2 border-primary text-primary font-bold text-sm hover:bg-pink-50 transition-colors shadow-sm">
-                              Simulasi Pembayaran (Dev)
-                            </button>
+                            {isDevMode && (
+                              <button onClick={() => handleUpdateStatus(trx.id, 'success')} className="px-6 py-2 rounded-full border-2 border-primary text-primary font-bold text-sm hover:bg-pink-50 transition-colors shadow-sm">
+                                Simulasi Pembayaran (Dev)
+                              </button>
+                            )}
                             {trx.product && (
                               <Link
                                 href={`/checkout/${trx.product.id}`}

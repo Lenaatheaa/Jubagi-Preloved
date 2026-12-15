@@ -29,7 +29,7 @@ export default function AdminDisputesPage() {
   const fetchDisputes = async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/disputes');
+      const res = await fetch('/api/admin/disputes');
       if (res.ok) {
         const data = await res.json();
         setDisputes(data);

@@ -68,8 +68,9 @@ export async function GET(req: Request) {
   }
   
   const user = await prisma.user.findUnique({ where: { email: session.user.email } });
+  const isAdmin = (session.user as any)?.role === 'admin' || user?.role === 'admin';
   
-  if (user?.role === 'admin') {
+  if (isAdmin) {
     // Admin mengambil semua data boost
     const boosts = await prisma.productBoost.findMany({
       include: {

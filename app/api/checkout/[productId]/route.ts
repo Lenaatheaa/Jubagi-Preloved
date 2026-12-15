@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { db as prisma } from '@/lib/db';
+import { getMidtransConfig } from '@/lib/midtrans';
 
 export async function GET(
   _req: Request,
@@ -33,9 +34,16 @@ export async function GET(
       },
     });
 
-    if (!product) return NextResponse.json({ message: 'Produk tidak ditemukan' }, { status: 404 });
+    if (!product || product.deletedAt) return NextResponse.json({ message: 'Produk tidak ditemukan' }, { status: 404 });
+
+    const { clientKey, snapJsUrl, isProduction } = getMidtransConfig();
 
     return NextResponse.json({
+      midtrans: {
+        clientKey,
+        snapJsUrl,
+        isProduction,
+      },
       user: {
         name: user.profile?.name || user.email.split('@')[0],
         phone: user.profile?.phone || '',

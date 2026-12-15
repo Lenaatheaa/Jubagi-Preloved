@@ -50,35 +50,47 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         data: { status: 'given' },
       });
 
-      // Create or find ChatRoom
-      let chatRoom = await prisma.chatRoom.findFirst({
-        where: {
-          productId: request.productId!,
-          buyerId: request.requesterId!,
-          sellerId: user.id
-        }
-      });
+      // Cari atau buat ChatRoom di Supabase agar sinkron dengan /chat
+      const { supabase } = await import('@/lib/supabase');
+      const requesterUser = request.requesterId
+        ? await prisma.user.findUnique({ where: { id: request.requesterId }, select: { email: true } })
+        : null;
 
-      if (!chatRoom) {
-        chatRoom = await prisma.chatRoom.create({
-          data: {
-            productId: request.productId!,
-            buyerId: request.requesterId!,
-            sellerId: user.id
-          }
-        });
+      const { data: existingRooms } = await supabase
+        .from('chat_rooms')
+        .select('id')
+        .or(`and(buyer_id.eq.${request.requesterId},seller_id.eq.${user.id}),and(buyer_id.eq.${user.id},seller_id.eq.${request.requesterId})`)
+        .limit(1);
+
+      let roomId = existingRooms?.[0]?.id;
+
+      if (!roomId && request.requesterId) {
+        const { data: newRoom } = await supabase
+          .from('chat_rooms')
+          .insert({
+            product_id: product.id,
+            buyer_id: request.requesterId,
+            seller_id: user.id,
+            buyer_email: requesterUser?.email || '',
+            seller_email: user.email,
+            product_title: product.title || 'Produk Hibah',
+          })
+          .select('id')
+          .single();
+        roomId = newRoom?.id;
       }
 
       // Send automated message via Supabase
-      const { supabase } = await import('@/lib/supabase');
-      await supabase.from('chat_messages').insert({
-        room_id: chatRoom.id,
-        sender_id: user.id,
-        sender_name: user.profile?.name || user.email.split('@')[0],
-        sender_email: user.email,
-        message: `[PRODUK:${product.id}:${product.title}]\nPengajuan Hibah DITERIMA! Checkout Sekarang`,
-        message_type: 'text'
-      });
+      if (roomId) {
+        await supabase.from('chat_messages').insert({
+          room_id: roomId,
+          sender_id: user.id,
+          sender_name: user.profile?.name || user.email.split('@')[0],
+          sender_email: user.email,
+          message: `[PRODUK:${product.id}:${product.title}]\nPengajuan Hibah DITERIMA! Checkout Sekarang`,
+          message_type: 'text'
+        });
+      }
     }
 
     return NextResponse.json({ success: true, updated });

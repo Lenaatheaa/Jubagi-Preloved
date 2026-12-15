@@ -2,8 +2,9 @@ import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { db as prisma } from '@/lib/db';
+import { getMidtransConfig } from '@/lib/midtrans';
 
-async function syncTransactionStatus(transactionId: number, userEmail: string) {
+async function syncTransactionStatus(transactionId: number, userEmail: string, sessionRole?: string) {
   const user = await prisma.user.findUnique({
     where: { email: userEmail },
   });
@@ -30,6 +31,7 @@ async function syncTransactionStatus(transactionId: number, userEmail: string) {
   const isAuthorized =
     transaction.buyerId === user.id ||
     transaction.sellerId === user.id ||
+    sessionRole === 'admin' ||
     user.role === 'admin';
 
   if (!isAuthorized) {
@@ -59,21 +61,13 @@ async function syncTransactionStatus(transactionId: number, userEmail: string) {
     };
   }
 
-  const serverKey = (process.env.MIDTRANS_SERVER_KEY || '').trim();
+  const { serverKey, apiBaseUrl: midtransBaseUrl } = getMidtransConfig();
   if (!serverKey) {
     return {
       status: 500,
       data: { message: 'Server Key Midtrans belum dikonfigurasi di server' },
     };
   }
-
-  const isProduction =
-    process.env.MIDTRANS_IS_PRODUCTION === 'true' ||
-    (!serverKey.startsWith('SB-') && process.env.NODE_ENV === 'production');
-
-  const midtransBaseUrl = isProduction
-    ? 'https://api.midtrans.com'
-    : 'https://api.sandbox.midtrans.com';
 
   const authHeader = 'Basic ' + Buffer.from(serverKey + ':').toString('base64');
 
@@ -252,7 +246,7 @@ export async function POST(
     return NextResponse.json({ message: 'Invalid Transaction ID' }, { status: 400 });
   }
 
-  const result = await syncTransactionStatus(transactionId, session.user.email);
+  const result = await syncTransactionStatus(transactionId, session.user.email, (session.user as any).role);
   return NextResponse.json(result.data, { status: result.status });
 }
 
@@ -271,6 +265,6 @@ export async function GET(
     return NextResponse.json({ message: 'Invalid Transaction ID' }, { status: 400 });
   }
 
-  const result = await syncTransactionStatus(transactionId, session.user.email);
+  const result = await syncTransactionStatus(transactionId, session.user.email, (session.user as any).role);
   return NextResponse.json(result.data, { status: result.status });
 }
