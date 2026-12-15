@@ -35,6 +35,10 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ message: 'Dispute ini sudah diselesaikan sebelumnya' }, { status: 400 });
     }
 
+    if (dispute.transaction.status !== 'disputed') {
+      return NextResponse.json({ message: 'Status transaksi tidak lagi dalam sengketa' }, { status: 400 });
+    }
+
     const updatedDispute = await prisma.$transaction(async (tx) => {
       // 1. Update dispute status secara atomik untuk mencegah double-resolution
       const claimed = await tx.dispute.updateMany({
@@ -57,6 +61,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
             where: { id: dispute.transaction.sellerId },
             data: { balance: { increment: amountToTransfer } }
           });
+          await tx.notification.create({
+            data: {
+              userId: dispute.transaction.sellerId,
+              title: 'Komplain Selesai - Dana Diteruskan',
+              message: `Dana sebesar Rp ${amountToTransfer.toLocaleString('id-ID')} dari transaksi #${dispute.transaction.id} telah masuk ke saldo Anda.`,
+              link: '/profile/wallet',
+            },
+          });
         }
         // Update status transaksi menjadi selesai
         await tx.transaction.update({
@@ -72,17 +84,26 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
           },
         });
       } else if (status === 'resolved_refund') {
-        // Kembalikan dana ke PEMBELI (masuk ke saldo JUBAGI pembeli untuk MVP)
-        if (dispute.transaction.buyerId && dispute.transaction.totalPrice) {
+        // Kembalikan dana ke PEMBELI (masuk ke saldo JUBAGI pembeli untuk dapat ditarik ke rekening)
+        const refundAmount = Number(dispute.transaction.totalPrice ?? 0);
+        if (dispute.transaction.buyerId && refundAmount > 0) {
           await tx.user.update({
             where: { id: dispute.transaction.buyerId },
-            data: { balance: { increment: Number(dispute.transaction.totalPrice) } }
+            data: { balance: { increment: refundAmount } }
+          });
+          await tx.notification.create({
+            data: {
+              userId: dispute.transaction.buyerId,
+              title: 'Refund Disetujui',
+              message: `Dana refund sebesar Rp ${refundAmount.toLocaleString('id-ID')} telah dikembalikan ke saldo JUBAGI Anda dan dapat ditarik ke rekening.`,
+              link: '/profile/wallet',
+            },
           });
         }
-        // Update status transaksi menjadi refund
+        // Update status transaksi menjadi refund (cancelled)
         await tx.transaction.update({
           where: { id: dispute.transaction.id },
-          data: { status: 'cancelled' }
+          data: { status: 'cancelled', cancelledAt: new Date() }
         });
         
         // Kembalikan status barang menjadi available

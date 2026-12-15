@@ -469,12 +469,12 @@ function TransactionsContent() {
                             <Star className="w-4 h-4 text-yellow-500" /> Beri Ulasan
                           </Link>
                         )}
-                        {role === 'buyer' && trx.status === 'shipped' && (
+                        {role === 'buyer' && trx.product?.type !== 'hibah' && (trx.status === 'shipped' || trx.status === 'processing' || trx.status === 'success') && (
                           disputeTrxId === trx.id ? (
                             <div className="flex flex-col gap-2 w-full max-w-sm mt-2 p-3 bg-red-50 border border-red-200 rounded-xl shadow-sm">
                               <p className="text-xs text-red-600 font-bold mb-1">Form Pengajuan Komplain</p>
                               <textarea 
-                                placeholder="Sertakan alasan komplain (misal: barang rusak, tidak sesuai deskripsi, dll)"
+                                placeholder="Sertakan alasan komplain (misal: barang rusak, tidak sesuai deskripsi, atau penjual belum kirim)"
                                 value={disputeReason}
                                 onChange={(e) => setDisputeReason(e.target.value)}
                                 className="px-3 py-2 border rounded-lg text-sm bg-white focus:ring-2 focus:ring-red-500 min-h-[80px]"
@@ -500,14 +500,16 @@ function TransactionsContent() {
                                 onClick={() => { setDisputeTrxId(trx.id); setDisputeReason(''); }}
                                 className="px-6 py-2 rounded-full bg-red-50 text-red-600 font-bold text-sm border border-red-200 hover:bg-red-100 transition-colors flex items-center gap-1.5"
                               >
-                                Komplain
+                                Komplain / Refund
                               </button>
-                              <button 
-                                onClick={() => handleUpdateStatus(trx.id, 'review', `/review/${trx.id}`)}
-                                className="px-6 py-2 rounded-full bg-green-500 text-white font-bold text-sm hover:bg-green-600 transition-colors shadow-md shadow-green-500/30 flex items-center gap-1.5"
-                              >
-                                <CheckCircle className="w-4 h-4" /> Pesanan Diterima
-                              </button>
+                              {trx.status === 'shipped' && (
+                                <button 
+                                  onClick={() => handleUpdateStatus(trx.id, 'review', `/review/${trx.id}`)}
+                                  className="px-6 py-2 rounded-full bg-green-500 text-white font-bold text-sm hover:bg-green-600 transition-colors shadow-md shadow-green-500/30 flex items-center gap-1.5"
+                                >
+                                  <CheckCircle className="w-4 h-4" /> Pesanan Diterima
+                                </button>
+                              )}
                             </div>
                           )
                         )}

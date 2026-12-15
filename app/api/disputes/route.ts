@@ -22,6 +22,7 @@ export async function POST(req: Request) {
 
     const transaction = await prisma.transaction.findUnique({
       where: { id: parseInt(transactionId) },
+      include: { product: { select: { type: true } } },
     });
 
     if (!transaction) return NextResponse.json({ message: 'Transaction not found' }, { status: 404 });
@@ -31,13 +32,40 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Forbidden: Hanya pembeli yang dapat mengajukan komplain' }, { status: 403 });
     }
 
-    // Cek apakah status memungkinkan komplain (sedang dikirim)
-    // Dalam MVP, asalkan statusnya belum review/selesai atau gagal, kita bolehkan
-    if (transaction.status === 'review' || transaction.status === 'failed' || transaction.status === 'cancelled') {
-      return NextResponse.json({ message: 'Transaksi ini tidak dapat dikomplain lagi' }, { status: 400 });
+    if (transaction.product?.type === 'hibah' || Number(transaction.totalPrice || 0) <= 0) {
+      return NextResponse.json({ message: 'Transaksi hibah gratis tidak dapat diajukan komplain dana' }, { status: 400 });
+    }
+
+    // Hanya izinkan komplain jika pesanan SUDAH dibayar & BELUM diterima/selesai/disputed
+    const complainableStatuses = ['success', 'processing', 'shipped'];
+    if (!transaction.status || !complainableStatuses.includes(transaction.status)) {
+      return NextResponse.json({ message: 'Transaksi ini tidak dapat dikomplain (belum dibayar atau sudah selesai)' }, { status: 400 });
+    }
+
+    const existingOpenDispute = await prisma.dispute.findFirst({
+      where: {
+        transactionId: transaction.id,
+        status: { in: ['open', 'reviewing'] },
+      },
+    });
+    if (existingOpenDispute) {
+      return NextResponse.json({ message: 'Komplain untuk transaksi ini sudah diajukan dan sedang ditinjau' }, { status: 400 });
     }
 
     const dispute = await prisma.$transaction(async (tx) => {
+      // Atomic conditional update mencegah komplain ganda / race condition
+      const claimed = await tx.transaction.updateMany({
+        where: {
+          id: transaction.id,
+          status: { in: complainableStatuses },
+        },
+        data: { status: 'disputed' },
+      });
+
+      if (claimed.count === 0) {
+        throw new Error('Status transaksi sudah berubah dan tidak dapat dikomplain');
+      }
+
       // Buat Dispute
       const newDispute = await tx.dispute.create({
         data: {
@@ -47,12 +75,6 @@ export async function POST(req: Request) {
           evidenceUrl,
           status: 'open'
         }
-      });
-
-      // Update status transaksi menjadi disputed
-      await tx.transaction.update({
-        where: { id: transaction.id },
-        data: { status: 'disputed' }
       });
 
       // Catat History

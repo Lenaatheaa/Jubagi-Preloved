@@ -111,10 +111,10 @@ export default async function WithdrawalsPage() {
                       <div className="flex items-center gap-3">
                         <div className={`w-10 h-10 rounded-full flex items-center justify-center shrink-0 ${
                           w.status === 'pending' ? 'bg-amber-100 text-amber-600' :
-                          w.status === 'completed' ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'
+                          (w.status === 'approved' || w.status === 'completed') ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'
                         }`}>
                           {w.status === 'pending' && <Clock className="w-5 h-5" />}
-                          {w.status === 'completed' && <CheckCircle2 className="w-5 h-5" />}
+                          {(w.status === 'approved' || w.status === 'completed') && <CheckCircle2 className="w-5 h-5" />}
                           {w.status === 'rejected' && <XCircle className="w-5 h-5" />}
                         </div>
                         <div>
@@ -127,9 +127,9 @@ export default async function WithdrawalsPage() {
                         <p className="font-black text-foreground">Rp {Number(w.amount).toLocaleString('id-ID')}</p>
                         <span className={`text-[10px] font-bold uppercase px-2 py-0.5 rounded-full inline-block mt-1 ${
                           w.status === 'pending' ? 'bg-amber-100 text-amber-700' :
-                          w.status === 'completed' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                          (w.status === 'approved' || w.status === 'completed') ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
                         }`}>
-                          {w.status === 'pending' ? 'Diproses' : w.status === 'completed' ? 'Berhasil' : 'Ditolak'}
+                          {w.status === 'pending' ? 'Diproses' : (w.status === 'approved' || w.status === 'completed') ? 'Berhasil' : 'Ditolak'}
                         </span>
                       </div>
                     </div>

@@ -10,10 +10,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
     }
 
-    const { amount, bankName, accountNumber, accountName } = await req.json();
+    const { amount: rawAmount, bankName, accountNumber, accountName } = await req.json();
+    const amount = Number(rawAmount);
 
-    if (!amount || amount < 10000) {
-      return NextResponse.json({ message: 'Minimal penarikan adalah Rp 10.000' }, { status: 400 });
+    if (!Number.isFinite(amount) || !Number.isInteger(amount) || amount < 10000) {
+      return NextResponse.json({ message: 'Minimal penarikan adalah Rp 10.000 (bilangan bulat)' }, { status: 400 });
     }
 
     if (!bankName || !accountNumber || !accountName) {

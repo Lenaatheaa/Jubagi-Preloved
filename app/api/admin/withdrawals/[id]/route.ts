@@ -18,8 +18,13 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ message: 'Status tidak valid' }, { status: 400 });
     }
 
+    const withdrawalId = parseInt(id, 10);
+    if (isNaN(withdrawalId)) {
+      return NextResponse.json({ message: 'ID penarikan tidak valid' }, { status: 400 });
+    }
+
     const withdrawal = await prisma.withdrawal.findUnique({
-      where: { id: parseInt(id) }
+      where: { id: withdrawalId }
     });
 
     if (!withdrawal) {
@@ -30,8 +35,17 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
       return NextResponse.json({ message: 'Penarikan sudah diproses sebelumnya' }, { status: 400 });
     }
 
-    // Gunakan transaction untuk memastikan keamanan data
+    // Gunakan transaction dengan conditional update atomik agar tidak double-refund
     const updated = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.withdrawal.updateMany({
+        where: { id: withdrawalId, status: 'pending' },
+        data: { status }
+      });
+
+      if (claimed.count === 0) {
+        throw new Error('ALREADY_PROCESSED');
+      }
+
       // Jika ditolak, kembalikan uangnya ke saldo user
       if (status === 'rejected') {
         await tx.user.update({
@@ -40,15 +54,14 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
         });
       }
 
-      // Update status penarikan
-      return await tx.withdrawal.update({
-        where: { id: parseInt(id) },
-        data: { status }
-      });
+      return await tx.withdrawal.findUnique({ where: { id: withdrawalId } });
     });
 
     return NextResponse.json({ success: true, data: updated });
   } catch (error: any) {
+    if (error?.message === 'ALREADY_PROCESSED') {
+      return NextResponse.json({ message: 'Penarikan sudah diproses sebelumnya' }, { status: 400 });
+    }
     return NextResponse.json({ message: 'Internal server error' }, { status: 500 });
   }
 }
