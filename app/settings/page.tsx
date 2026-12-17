@@ -36,9 +36,6 @@ export default function SettingsPage() {
   // Phone Verification State
   const [kycStatus, setKycStatus] = useState<'unverified' | 'pending' | 'verified' | 'rejected'>('unverified');
   const [kycMessage, setKycMessage] = useState('');
-  const [uploadingKyc, setUploadingKyc] = useState(false);
-  const [idCardUrl, setIdCardUrl] = useState('');
-  const [idCardNum, setIdCardNum] = useState('');
 
   // Password State
   const [currentPassword, setCurrentPassword] = useState('');
@@ -115,62 +112,6 @@ export default function SettingsPage() {
       setSaving(false);
     }
   };
-
-  
-  const handleKycFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-
-    setUploadingKyc(true);
-    try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `kyc_${Date.now()}_${Math.random().toString(36).substring(7)}.${fileExt}`;
-      const filePath = `kyc/${fileName}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from('products')
-        .upload(filePath, file, { cacheControl: '3600', upsert: false });
-
-      if (uploadError) throw uploadError;
-
-      const { data } = supabase.storage
-        .from('products')
-        .getPublicUrl(filePath);
-
-      setIdCardUrl(data.publicUrl);
-    } catch (error) {
-      console.error('Upload KYC error:', error);
-      setKycMessage('Gagal mengunggah foto KTP.');
-    } finally {
-      setUploadingKyc(false);
-    }
-  };
-
-  const handleSaveKyc = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setKycMessage('');
-    
-    try {
-      const res = await fetch('/api/profile/kyc', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ idCardNum, idCardUrl }),
-      });
-      const data = await res.json();
-      if (res.ok) {
-        setKycMessage('Data verifikasi KTP berhasil dikirim! Menunggu tinjauan Admin.');
-        setKycStatus('pending');
-      } else {
-        setKycMessage(data.message || 'Gagal mengirim data KYC.');
-      }
-    } catch (error) {
-      setKycMessage('Terjadi kesalahan.');
-    } finally {
-      setSaving(false);
-    }
-  };
-
 
   const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];

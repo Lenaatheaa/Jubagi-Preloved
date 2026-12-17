@@ -73,16 +73,16 @@ export const GET = catchAsync(async (request: Request) => {
       shippedAt: (t as any).shippedAt || null,
       product: product
         ? {
-            id: product.id,
-            title: product.title || 'Produk Tidak Ditemukan',
-            image: product.images[0]?.imageUrl || '',
-            type: product.type,
-            condition: product.condition,
-            sellerName:
-              product.user?.profile?.name ||
-              product.user?.email?.split('@')[0] ||
-              'Penjual JUBAGI',
-          }
+          id: product.id,
+          title: product.title || 'Produk Tidak Ditemukan',
+          image: product.images[0]?.imageUrl || '',
+          type: product.type,
+          condition: product.condition,
+          sellerName:
+            product.user?.profile?.name ||
+            product.user?.email?.split('@')[0] ||
+            'Penjual JUBAGI',
+        }
         : null,
     };
   });
@@ -252,7 +252,7 @@ export const POST = catchAsync(async (request: Request) => {
   // 5. Init Midtrans untuk produk berbayar
   const { serverKey, clientKey, isProduction } = getMidtransConfig();
   console.log(`[Transactions] Initializing Midtrans (isProduction: ${isProduction})...`);
-  
+
   const snap = new midtransClient.Snap({
     isProduction,
     serverKey,

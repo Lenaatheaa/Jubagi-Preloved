@@ -49,7 +49,7 @@ export const authOptions: NextAuthOptions = {
           id: user.id.toString(),
           email: user.email,
           name: user.profile?.name || user.email.split('@')[0],
-          role: user.email?.toLowerCase().trim() === 'jubagipreloved@gmail.com' ? 'admin' : 'user',
+          role: user.role === 'admin' || user.email?.toLowerCase().trim() === 'jubagipreloved@gmail.com' ? 'admin' : 'user',
           image: user.profile?.avatar || null,
         } as any;
       },
@@ -97,7 +97,7 @@ export const authOptions: NextAuthOptions = {
 
           user.id = existingUser.id.toString();
           user.email = email;
-          (user as any).role = email === 'jubagipreloved@gmail.com' ? 'admin' : 'user';
+          (user as any).role = existingUser.role === 'admin' || email === 'jubagipreloved@gmail.com' ? 'admin' : 'user';
 
           // Send login notification to Gmail (non-blocking)
           sendEmail(
@@ -137,11 +137,12 @@ export const authOptions: NextAuthOptions = {
         token.email = user.email;
         token.sub = dbUser?.id.toString() || user.id;
         token.picture = dbUser?.profile?.avatar || user.image;
+        token.dbRole = dbUser?.role || 'user';
       }
       
       // Pastikan role selalu up-to-date terlepas dari login baru atau sesi lama
       const tokenEmail = (token.email as string || '').toLowerCase().trim();
-      token.role = tokenEmail === 'jubagipreloved@gmail.com' ? 'admin' : 'user';
+      token.role = token.dbRole === 'admin' || tokenEmail === 'jubagipreloved@gmail.com' ? 'admin' : 'user';
       return token;
     },
   },

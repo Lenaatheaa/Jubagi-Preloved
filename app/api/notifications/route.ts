@@ -95,7 +95,26 @@ export async function GET() {
       }
     }
 
-    // 4. Pesan chat terbaru dari Supabase
+    // 4. Notifikasi sistem dari tabel notifications (Follow, Resolusi Sengketa, dll.)
+    const dbNotifs = await prisma.notification.findMany({
+      where: { userId: user.id },
+      orderBy: { createdAt: 'desc' },
+      take: 10,
+    });
+
+    for (const n of dbNotifs) {
+      notifications.push({
+        id: `sys-${n.id}`,
+        type: 'system',
+        title: n.title,
+        body: n.message,
+        time: n.createdAt,
+        read: n.isRead,
+        link: n.link || '/',
+      });
+    }
+
+    // 5. Pesan chat terbaru dari Supabase
     try {
       const { data: chatRooms } = await supabase
         .from('chat_rooms')

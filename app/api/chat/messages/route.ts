@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
+import { db as prisma } from '@/lib/db';
 import { supabase } from '@/lib/supabase';
 
 // POST /api/chat/messages
@@ -11,19 +12,42 @@ export async function POST(request: Request) {
   }
 
   try {
-    const { roomId, message, senderId, senderName, messageType = 'text', offerAmount } = await request.json();
+    const user = await prisma.user.findUnique({
+      where: { email: session.user.email },
+      include: { profile: true },
+    });
+    if (!user) {
+      return NextResponse.json({ message: 'User not found' }, { status: 404 });
+    }
 
-    if (!roomId || !message || !senderId) {
+    const { roomId, message, senderName, messageType = 'text', offerAmount } = await request.json();
+
+    if (!roomId || !message) {
       return NextResponse.json({ message: 'Data tidak lengkap' }, { status: 400 });
+    }
+
+    // Verifikasi user adalah peserta room chat tersebut
+    const { data: room, error: roomError } = await supabase
+      .from('chat_rooms')
+      .select('id, buyer_id, seller_id')
+      .eq('id', roomId)
+      .maybeSingle();
+
+    if (roomError || !room) {
+      return NextResponse.json({ message: 'Room chat tidak ditemukan' }, { status: 404 });
+    }
+
+    if (room.buyer_id !== user.id && room.seller_id !== user.id) {
+      return NextResponse.json({ message: 'Forbidden: Anda bukan peserta percakapan ini' }, { status: 403 });
     }
 
     const { data, error } = await supabase
       .from('chat_messages')
       .insert({
         room_id: roomId,
-        sender_id: senderId,
-        sender_name: senderName || session.user.name || 'Pengguna',
-        sender_email: session.user.email,
+        sender_id: user.id,
+        sender_name: senderName || user.profile?.name || session.user.name || 'Pengguna',
+        sender_email: user.email,
         message,
         message_type: messageType,
         offer_amount: offerAmount || null,
@@ -50,11 +74,33 @@ export async function GET(request: Request) {
     return NextResponse.json({ message: 'Unauthorized' }, { status: 401 });
   }
 
+  const user = await prisma.user.findUnique({
+    where: { email: session.user.email },
+  });
+  if (!user) {
+    return NextResponse.json({ message: 'User not found' }, { status: 404 });
+  }
+
   const { searchParams } = new URL(request.url);
   const roomId = searchParams.get('roomId');
 
   if (!roomId) {
     return NextResponse.json({ message: 'roomId diperlukan' }, { status: 400 });
+  }
+
+  // Verifikasi user adalah peserta room chat tersebut
+  const { data: room, error: roomError } = await supabase
+    .from('chat_rooms')
+    .select('id, buyer_id, seller_id')
+    .eq('id', roomId)
+    .maybeSingle();
+
+  if (roomError || !room) {
+    return NextResponse.json({ message: 'Room chat tidak ditemukan' }, { status: 404 });
+  }
+
+  if (room.buyer_id !== user.id && room.seller_id !== user.id) {
+    return NextResponse.json({ message: 'Forbidden: Anda bukan peserta percakapan ini' }, { status: 403 });
   }
 
   const { data, error } = await supabase

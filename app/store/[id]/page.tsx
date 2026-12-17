@@ -26,6 +26,7 @@ export async function generateMetadata({ params }: StorePageProps): Promise<Meta
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '@/lib/auth';
 import { FollowButton } from '@/components/store/FollowButton';
+import { StoreChatButton } from '@/components/store/StoreChatButton';
 
 export default async function StorePage({ params }: StorePageProps) {
   const resolvedParams = await params;
@@ -47,6 +48,11 @@ export default async function StorePage({ params }: StorePageProps) {
         select: { followers: true }
       },
       products: {
+        where: { deletedAt: null },
+        include: {
+          images: true,
+          category: true,
+        },
         orderBy: { createdAt: 'desc' },
       }
     }
@@ -81,7 +87,17 @@ export default async function StorePage({ params }: StorePageProps) {
     ? (reviews.reduce((acc, rev) => acc + (rev.rating || 0), 0) / totalReviews).toFixed(1) 
     : '0.0';
   
-  const activeProducts = user.products.filter(p => p.status === 'active');
+  const activeProducts = user.products
+    .filter(p => p.status === 'available' || p.status === 'active')
+    .map(p => ({
+      ...p,
+      price: p.price ? Number(p.price) : null,
+      user: {
+        id: user.id,
+        name: displayName,
+        avatar: user.profile?.avatar || null,
+      },
+    }));
   const soldProducts = user.products.filter(p => p.status === 'sold' || p.status === 'given');
 
   return (
@@ -148,11 +164,11 @@ export default async function StorePage({ params }: StorePageProps) {
             </div>
             
             {/* CTA */}
-            <div className="shrink-0 w-full md:w-auto flex flex-col gap-3 mt-4 md:mt-0">
-              <button className="w-full bg-primary hover:bg-primary/90 text-white font-bold px-8 py-3 rounded-xl shadow-lg shadow-primary/30 transition-all flex items-center justify-center gap-2">
-                Chat Penjual
-              </button>
-            </div>
+            {currentUserId !== userId && (
+              <div className="shrink-0 w-full md:w-auto flex flex-col gap-3 mt-4 md:mt-0">
+                <StoreChatButton sellerId={userId} firstProductId={activeProducts[0]?.id} />
+              </div>
+            )}
           </div>
         </div>
 

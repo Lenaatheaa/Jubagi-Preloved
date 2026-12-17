@@ -102,7 +102,10 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
         dealMethod: body.dealMethod,
       },
     });
-    return NextResponse.json(updated);
+    return NextResponse.json({
+      ...updated,
+      price: updated.price ? Number(updated.price) : null,
+    });
   } catch (e: any) {
     return NextResponse.json({ message: e.message }, { status: 500 });
   }
