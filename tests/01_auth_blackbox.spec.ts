@@ -51,17 +51,17 @@ test.describe('🔐 Blackbox Testing: Otentikasi, Otorisasi, & Validasi Akun', (
     await page.waitForTimeout(3000);
     await page.goto('/', { waitUntil: 'networkidle' });
     try {
-      await expect(page.locator('span', { hasText: 'Hello,' })).toBeVisible({ timeout: 15000 });
+      await expect(page.locator('span', { hasText: 'Halo,' })).toBeVisible({ timeout: 15000 });
     } catch {
       await page.reload({ waitUntil: 'networkidle' });
-      await expect(page.locator('span', { hasText: 'Hello,' })).toBeVisible({ timeout: 20000 });
+      await expect(page.locator('span', { hasText: 'Halo,' })).toBeVisible({ timeout: 20000 });
     }
   });
 
   test('TC-AUTH-04 [Negative]: Registrasi gagal dengan format email tidak valid', async ({ page }) => {
     await page.goto('/', { waitUntil: 'networkidle' });
     // Pastikan belum login
-    const userGreeting = page.locator('span', { hasText: 'Hello,' });
+    const userGreeting = page.locator('span', { hasText: 'Halo,' });
     if (await userGreeting.isVisible().catch(() => false)) {
       await userGreeting.click();
       await page.getByRole('button', { name: 'Keluar' }).click();
@@ -127,7 +127,7 @@ test.describe('🔐 Blackbox Testing: Otentikasi, Otorisasi, & Validasi Akun', (
 
     await page.waitForTimeout(2000);
     // Sesi tidak dibuat
-    await expect(page.locator('span', { hasText: 'Hello,' })).not.toBeVisible();
+    await expect(page.locator('span', { hasText: 'Halo,' })).not.toBeVisible();
   });
 
   test('TC-AUTH-08 [Negative]: Login gagal dengan email yang tidak terdaftar', async ({ page }) => {
@@ -139,7 +139,7 @@ test.describe('🔐 Blackbox Testing: Otentikasi, Otorisasi, & Validasi Akun', (
     await page.locator('.z-\\[100\\] form button[type="submit"]').click();
 
     await page.waitForTimeout(2000);
-    await expect(page.locator('span', { hasText: 'Hello,' })).not.toBeVisible();
+    await expect(page.locator('span', { hasText: 'Halo,' })).not.toBeVisible();
   });
 
   test('TC-AUTH-09 [Positive]: Login sukses dengan kredensial yang valid', async ({ page }) => {
@@ -153,10 +153,10 @@ test.describe('🔐 Blackbox Testing: Otentikasi, Otorisasi, & Validasi Akun', (
     await page.waitForTimeout(3000);
     await page.goto('/', { waitUntil: 'networkidle' });
     try {
-      await expect(page.locator('span', { hasText: 'Hello,' })).toBeVisible({ timeout: 15000 });
+      await expect(page.locator('span', { hasText: 'Halo,' })).toBeVisible({ timeout: 15000 });
     } catch {
       await page.reload({ waitUntil: 'networkidle' });
-      await expect(page.locator('span', { hasText: 'Hello,' })).toBeVisible({ timeout: 20000 });
+      await expect(page.locator('span', { hasText: 'Halo,' })).toBeVisible({ timeout: 20000 });
     }
   });
 
@@ -180,7 +180,7 @@ test.describe('🔐 Blackbox Testing: Otentikasi, Otorisasi, & Validasi Akun', (
   test('TC-AUTH-12: RBAC - Tamu yang belum login diarahkan/ditolak saat mengakses area privat', async ({ page }) => {
     // Logout dulu jika masih login
     await page.goto('/', { waitUntil: 'networkidle' });
-    const userGreeting = page.locator('span', { hasText: 'Hello,' });
+    const userGreeting = page.locator('span', { hasText: 'Halo,' });
     if (await userGreeting.isVisible().catch(() => false)) {
       await userGreeting.click();
       await page.getByRole('button', { name: 'Keluar' }).click();
@@ -206,7 +206,7 @@ test.describe('🔐 Blackbox Testing: Otentikasi, Otorisasi, & Validasi Akun', (
     await page.goto('/', { waitUntil: 'networkidle' });
 
     // Lakukan logout
-    await page.locator('span', { hasText: 'Hello,' }).click();
+    await page.locator('span', { hasText: 'Halo,' }).click();
     await page.getByRole('button', { name: 'Keluar' }).click();
     await page.waitForTimeout(2000);
 

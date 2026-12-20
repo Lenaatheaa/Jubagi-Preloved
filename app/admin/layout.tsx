@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 
 const MENU = [
-  { href: '/admin', label: 'Overview', icon: LayoutDashboard },
+  { href: '/admin', label: 'Ringkasan', icon: LayoutDashboard },
   { href: '/admin/users', label: 'Manajemen User', icon: Users },
   { href: '/admin/products', label: 'Manajemen Produk', icon: Package },
   { href: '/admin/hibah', label: 'Moderasi Hibah', icon: Gift },
@@ -62,7 +62,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
             </div>
             <div>
               <p className="font-black text-foreground text-lg leading-none">JU<span className="text-primary">BAGI</span></p>
-              <p className="text-xs text-muted-foreground font-medium">Admin Panel</p>
+              <p className="text-xs text-muted-foreground font-medium">Panel Admin</p>
             </div>
           </div>
         </div>

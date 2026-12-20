@@ -31,7 +31,7 @@ test.describe('🏪 Blackbox Testing: Modul Penjual (Iklan, Profil, Dompet, & Pe
     // Tunggu modal registrasi tertutup menandakan registrasi & auto-login selesai
     await expect(page.getByText('Daftar untuk mulai berbagi')).not.toBeVisible({ timeout: 15000 });
     await page.goto('/', { waitUntil: 'networkidle' });
-    await expect(page.locator('span', { hasText: 'Hello,' })).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('span', { hasText: 'Halo,' })).toBeVisible({ timeout: 15000 });
   });
 
   test('TC-SEL-02: Navigasi ke /jual dan konfirmasi Syarat & Ketentuan Berjualan', async () => {

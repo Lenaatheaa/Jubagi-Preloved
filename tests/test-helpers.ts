@@ -97,7 +97,7 @@ export async function loginUser(page: Page, email: string, password: string = DE
   await page.goto('/', { waitUntil: 'networkidle' });
 
   // Cek apakah sudah login
-  const alreadyLoggedIn = await page.locator('span', { hasText: 'Hello,' }).isVisible().catch(() => false);
+  const alreadyLoggedIn = await page.locator('span', { hasText: 'Halo,' }).isVisible().catch(() => false);
   if (alreadyLoggedIn) return;
 
   const masukBtn = page.locator('div.hidden.lg\\:flex button', { hasText: 'Masuk' });
@@ -118,7 +118,7 @@ export async function loginUser(page: Page, email: string, password: string = DE
  * Helper Logout
  */
 export async function logoutUser(page: Page) {
-  const userGreeting = page.locator('span', { hasText: 'Hello,' });
+  const userGreeting = page.locator('span', { hasText: 'Halo,' });
   if (await userGreeting.isVisible().catch(() => false)) {
     await userGreeting.click();
     const logoutBtn = page.getByRole('button', { name: 'Keluar' });

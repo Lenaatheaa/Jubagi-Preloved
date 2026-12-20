@@ -61,7 +61,7 @@ export function ProfileTabsView({ userId, formattedProducts }: ProfileTabsViewPr
               : 'text-muted-foreground hover:text-foreground'
           }`}
         >
-          Listings ({formattedProducts.length})
+          Produk ({formattedProducts.length})
         </button>
         <button 
           onClick={() => setActiveTab('reviews')}
@@ -71,7 +71,7 @@ export function ProfileTabsView({ userId, formattedProducts }: ProfileTabsViewPr
               : 'text-muted-foreground hover:text-foreground'
           }`}
         >
-          Reviews 
+          Ulasan 
         </button>
       </div>
 

@@ -157,7 +157,7 @@ export function Navbar() {
                        )}
                     </div>
                     <div className="flex flex-col">
-                       <span className="text-xs text-muted-foreground font-medium -mb-1">Hello,</span>
+                       <span className="text-xs text-muted-foreground font-medium -mb-1">Halo,</span>
                        <span className="text-sm font-bold text-foreground dark:text-foreground truncate max-w-[100px]">{session.user?.name}</span>
                     </div>
                  </button>
@@ -179,11 +179,11 @@ export function Navbar() {
                        onClick={() => setShowProfileMenu(false)}
                        className="flex items-center gap-2 px-4 py-2 text-sm text-foreground hover:bg-muted hover:text-primary font-bold transition-colors"
                      >
-                       <Heart className="w-4 h-4" /> Wishlist
+                       <Heart className="w-4 h-4" /> Favorit
                      </Link>
 
                      <div className="px-4 py-2 bg-muted/50 border-y border-border mt-1">
-                       <p className="text-xs font-black text-primary uppercase tracking-wider">Seller Center</p>
+                       <p className="text-xs font-black text-primary uppercase tracking-wider">Pusat Penjual</p>
                      </div>
                      <Link 
                        href="/profile" 

@@ -129,7 +129,7 @@ export function ProductCard({ product }: { product: Product }) {
                   <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-white opacity-75"></span>
                   <span className="relative inline-flex rounded-full h-1.5 w-1.5 bg-white"></span>
                 </span>
-                BOOST
+                DIPROMOSIKAN
               </span>
             )}
             <span className="px-2 py-0.5 rounded text-[10px] font-medium bg-muted text-muted-foreground border border-border">

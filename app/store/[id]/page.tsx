@@ -129,7 +129,7 @@ export default async function StorePage({ params }: StorePageProps) {
               <div className="flex flex-wrap items-center justify-center md:justify-start gap-4 text-sm text-muted-foreground dark:text-muted-foreground mb-4">
                 <div className="flex items-center gap-1">
                   <MapPin className="w-4 h-4" />
-                  <span>{user.profile?.address ? 'Verified Address' : 'Lokasi tidak diketahui'}</span>
+                  <span>{user.profile?.address ? 'Alamat Terverifikasi' : 'Lokasi tidak diketahui'}</span>
                 </div>
                 <div className="flex items-center gap-1">
                   <Calendar className="w-4 h-4" />

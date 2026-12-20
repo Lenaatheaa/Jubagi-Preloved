@@ -30,7 +30,7 @@ test.describe('💬 Blackbox Testing: Komunikasi Chat, Nego Harga, & Hibah Sosia
     // Tunggu modal registrasi tertutup menandakan registrasi & auto-login selesai
     await expect(page.getByText('Daftar untuk mulai berbagi')).not.toBeVisible({ timeout: 15000 });
     await page.goto('/', { waitUntil: 'networkidle' });
-    await expect(page.locator('span', { hasText: 'Hello,' })).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('span', { hasText: 'Halo,' })).toBeVisible({ timeout: 15000 });
   });
 
   test('TC-CHAT-02: Halaman Chat (/chat) memuat antarmuka pesan', async () => {

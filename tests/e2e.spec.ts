@@ -50,7 +50,7 @@ async function registerAndLogin(p: Page, name: string, email: string) {
   // Tunggu modal tertutup
   await expect(p.getByText('Daftar untuk mulai berbagi')).not.toBeVisible({ timeout: 15000 });
   await p.goto('/', { waitUntil: 'networkidle' });
-  await expect(p.locator('span', { hasText: 'Hello,' })).toBeVisible({ timeout: 15000 });
+  await expect(p.locator('span', { hasText: 'Halo,' })).toBeVisible({ timeout: 15000 });
 }
 
 // ─── Helper: Login (dengan retry built-in) ───────────────────────────────────
@@ -58,7 +58,7 @@ async function loginExisting(p: Page, email: string, password: string) {
   await p.goto('/', { waitUntil: 'networkidle' });
 
   // Cek apakah sudah login
-  const alreadyLoggedIn = await p.locator('span', { hasText: 'Hello,' }).isVisible().catch(() => false);
+  const alreadyLoggedIn = await p.locator('span', { hasText: 'Halo,' }).isVisible().catch(() => false);
   if (alreadyLoggedIn) return;
 
   await p.locator('div.hidden.lg\\:flex button', { hasText: 'Masuk' }).click();
@@ -72,19 +72,19 @@ async function loginExisting(p: Page, email: string, password: string) {
   await p.goto('/', { waitUntil: 'networkidle' });
 
   try {
-    await expect(p.locator('span', { hasText: 'Hello,' })).toBeVisible({ timeout: 15000 });
+    await expect(p.locator('span', { hasText: 'Halo,' })).toBeVisible({ timeout: 15000 });
   } catch {
     await p.reload({ waitUntil: 'networkidle' });
-    await expect(p.locator('span', { hasText: 'Hello,' })).toBeVisible({ timeout: 20000 });
+    await expect(p.locator('span', { hasText: 'Halo,' })).toBeVisible({ timeout: 20000 });
   }
 }
 
 // ─── Helper: Logout ──────────────────────────────────────────────────────────
 async function logout(p: Page) {
-  const isLoggedIn = await p.locator('span', { hasText: 'Hello,' }).isVisible().catch(() => false);
+  const isLoggedIn = await p.locator('span', { hasText: 'Halo,' }).isVisible().catch(() => false);
   if (!isLoggedIn) return;
 
-  await p.locator('span', { hasText: 'Hello,' }).click();
+  await p.locator('span', { hasText: 'Halo,' }).click();
   await p.getByRole('button', { name: 'Keluar' }).click();
   await expect(p.locator('div.hidden.lg\\:flex button', { hasText: 'Masuk' })).toBeVisible({ timeout: 15000 });
 }
@@ -211,7 +211,7 @@ test.describe('🛍️ Jubagi Comprehensive Black-Box Testing', () => {
 
   test('B2. Penjual: Dashboard User (setelah login, / tampilkan DashboardView)', async () => {
     await page.goto('/', { waitUntil: 'networkidle' });
-    await expect(page.locator('span', { hasText: 'Hello,' })).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('span', { hasText: 'Halo,' })).toBeVisible({ timeout: 15000 });
     await expectPageLoaded(page);
   });
 

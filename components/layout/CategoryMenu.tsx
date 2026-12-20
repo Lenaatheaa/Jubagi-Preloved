@@ -90,7 +90,7 @@ function AllCategoriesMenu() {
       <div className="relative w-full max-w-sm bg-card h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-300 z-10 border-l border-border">
         {/* Header */}
         <div className="flex items-center justify-between p-5 border-b border-border">
-          <h2 className="text-xl font-bold text-foreground">All Categories</h2>
+          <h2 className="text-xl font-bold text-foreground">Semua Kategori</h2>
           <button
             onClick={() => setIsOpen(false)}
             className="p-1.5 text-muted-foreground hover:text-foreground rounded-lg hover:bg-muted transition-colors"
@@ -181,7 +181,7 @@ function AllCategoriesMenu() {
         className="flex items-center gap-1.5 text-[13px] font-bold text-foreground hover:text-primary transition-colors bg-muted/50 px-3 py-1.5 rounded-lg border border-border/50 hover:border-primary/30"
       >
         <Menu className="w-4 h-4" />
-        All Categories
+        Semua Kategori
       </button>
 
       {mounted && isOpen && createPortal(sidebarContent, document.body)}
