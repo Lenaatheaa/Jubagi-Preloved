@@ -78,7 +78,7 @@ export function Navbar() {
     return () => clearInterval(interval);
   }, [status]);
 
-  const navItems = ['Fashion', 'Elektronik', 'Properti', 'Kendaraan', 'Lainnya'];
+  const navItems = ['Fesyen', 'Elektronik & Ponsel', 'Perabot Indekos/Rumah', 'Buku & Alat Kuliah', 'Lainnya'];
 
   const openAuth = (mode: 'login' | 'register') => {
     setIsMobileMenuOpen(false);

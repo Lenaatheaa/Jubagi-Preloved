@@ -9,14 +9,15 @@ import { useRouter } from 'next/navigation';
 export function ProductsSection() {
    const { products } = useProduct();
    const router = useRouter();
-   const tabs = ['Semua', 'Dijual', 'Hibah', 'Fashion', 'Elektronik', 'Kendaraan'];
+   const tabs = ['Semua', 'Dijual', 'Hibah', 'Fesyen', 'Elektronik', 'Buku & Alat Kuliah'];
 
    const handleTabClick = (tab: string) => {
       if (tab === 'Semua') router.push('/products');
       else if (tab === 'Dijual') router.push('/products?type=jual');
       else if (tab === 'Hibah') router.push('/products?type=hibah');
-      else if (tab === 'Fashion') router.push('/products?category=fashion');
+      else if (tab === 'Fesyen' || tab === 'Fashion') router.push('/products?category=fashion');
       else if (tab === 'Elektronik') router.push('/products?category=elektronik');
+      else if (tab === 'Buku & Alat Kuliah') router.push('/products?category=buku-alat-kuliah');
       else if (tab === 'Kendaraan') router.push('/products?category=kendaraan');
    };
 

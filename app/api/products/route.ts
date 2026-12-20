@@ -8,15 +8,19 @@ import { createProductSchema } from '@/lib/schemas/product.schema';
 
 const categoryMap: Record<string, number> = {
   'fashion': 1,
+  'fesyen': 1,
   'elektronik': 2,
   'kendaraan': 3,
   'properti': 4,
   'perabotan-rumah': 5,
   'hobi-koleksi': 6,
+  'hobi-olahraga': 6,
   'bayi-anak': 7,
   'kecantikan-kesehatan': 8,
   'hewan-peliharaan': 9,
-  'jasa-lainnya': 10
+  'jasa-lainnya': 10,
+  'lainnya': 10,
+  'buku-alat-kuliah': 11,
 };
 
 export const GET = catchAsync(async (request: Request) => {
@@ -175,6 +179,13 @@ export const POST = catchAsync(async (request: Request) => {
     
     if (isNaN(dbCategoryId)) {
       dbCategoryId = null; // fallback if it cannot be parsed
+    } else if (dbCategoryId === 11) {
+      // Pastikan kategori baru 'Buku & Alat Kuliah' tersedia di DB
+      await prisma.category.upsert({
+        where: { id: 11 },
+        update: {},
+        create: { id: 11, name: 'BUKU & ALAT KULIAH' },
+      });
     }
   }
 
