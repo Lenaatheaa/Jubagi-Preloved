@@ -26,7 +26,7 @@ export default function HibahGuidePage() {
               Program Hibah adalah inisiatif sosial JUBAGI di mana pengguna dapat membagikan barang-barang yang sudah tidak mereka pakai kepada orang lain yang lebih membutuhkan secara <strong>gratis</strong> (Rp 0).
             </p>
             <p className="text-muted-foreground leading-relaxed">
-              Anda hanya perlu membayar biaya pengiriman (jika melalui kurir) atau mengambilnya langsung (jika metode ambil di rumah).
+              Seluruh transaksi hibah di sistem JUBAGI bernilai <strong>Rp 0 (gratis tanpa biaya barang maupun ongkos kirim di sistem)</strong>, dan penyerahan barang dapat dikoordinasikan langsung dengan pemilik melalui fitur Chat (ambil langsung atau sesuai kesepakatan).
             </p>
           </div>
 
